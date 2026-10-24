@@ -1435,3 +1435,31 @@ main {
 .sheet.dragging .sheet-panel {
     transition: none;
 }
+
+.pull-ledger {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+}
+
+.pull-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.pull-name {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.pull-input input[type='text'] {
+    flex: 1;
+}

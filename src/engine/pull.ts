@@ -36,3 +36,15 @@ export function settleAmount(p: Pull, how: Settle): number {
   const amount = pullAmount(p);
   return how === 'kick' ? Math.floor(amount / 2) : amount;
 }
+
+/** 被拉玩家：每位各有獨立的拉賬 */
+export interface Puller {
+  id: number;
+  name: string;
+  pull?: Pull;
+}
+
+/** 自摸拉三家：同一個分數同時拉每位被拉玩家 */
+export function pullAll(ps: Puller[], score: number): Puller[] {
+  return ps.map((x) => ({ ...x, pull: pull(x.pull, score) }));
+}
