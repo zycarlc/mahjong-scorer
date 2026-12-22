@@ -43,6 +43,9 @@ function pinColor(n: number, i: number, total: number): string {
   if (n === 1) return BLUE;
   if (n === 5 && i === 2) return RED;
   if (n === 9) return i < 3 ? BLUE : i < 6 ? RED : GREEN;
+  if (n === 6) return i < 2 ? GREEN : RED;
+  if (n === 7) return i < 3 ? GREEN : RED;
+  if (n === 8) return BLUE;
   return total % 2 && i === Math.floor(total / 2) ? RED : i % 2 ? GREEN : BLUE;
 }
 
