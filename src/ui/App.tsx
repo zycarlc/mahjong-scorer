@@ -17,7 +17,7 @@ import {
   type Mode,
 } from './builder';
 import { CheatSheet } from './CheatSheet';
-import { PullCard } from './PullCard';
+import { PullDrawer, usePullers } from './PullDrawer';
 import { InputDrawer } from './InputDrawer';
 import { Tile } from './Tile';
 
@@ -59,6 +59,9 @@ export function App() {
   const [result, setResult] = useState<ScoreResult>();
   const [cheatOpen, setCheatOpen] = useState(false);
   const [inputOpen, setInputOpen] = useState(false);
+  const [pullOpen, setPullOpen] = useState(false);
+  const [pullers, setPullers] = usePullers();
+  const activePulls = pullers.filter((x) => x.pull).length;
   const resultRef = useRef<HTMLDivElement>(null);
 
   const update = (next: FormState) => {
@@ -136,13 +139,19 @@ export function App() {
   return (
     <div class="app">
       <header class="top">
-        <div>
+        <div class="top-title">
           <h1>港式台牌計番器</h1>
           <p>港式十六張新章 · 香港麻雀協會總例</p>
         </div>
-        <button class="top-btn" onClick={() => setCheatOpen(true)}>
-          番種表
-        </button>
+        <nav class="top-actions">
+          <button class="top-btn" onClick={() => setPullOpen(true)} aria-label={activePulls ? `拉賬（${activePulls} 筆進行中）` : '拉賬'}>
+            拉賬
+            {activePulls > 0 && <span class="top-badge">{activePulls}</span>}
+          </button>
+          <button class="top-btn" onClick={() => setCheatOpen(true)}>
+            番種表
+          </button>
+        </nav>
       </header>
 
       <main>
@@ -280,11 +289,9 @@ export function App() {
 
         {result && (
           <div ref={resultRef}>
-            <ResultCard r={result} s={s} />
+            <ResultCard r={result} s={s} onPull={() => setPullOpen(true)} />
           </div>
         )}
-
-        <PullCard result={result} />
 
         <RulesNote />
       </main>
@@ -319,6 +326,7 @@ export function App() {
       />
 
       <CheatSheet open={cheatOpen} onClose={() => setCheatOpen(false)} />
+      <PullDrawer open={pullOpen} onClose={() => setPullOpen(false)} ps={pullers} setPs={setPullers} result={result} />
 
       {toast && (
         <div class="toast" role="status">
@@ -421,7 +429,7 @@ function ConditionsCard({ s, setFlag }: { s: FormState; setFlag: <K extends keyo
   );
 }
 
-function ResultCard({ r, s }: { r: ScoreResult; s: FormState }) {
+function ResultCard({ r, s, onPull }: { r: ScoreResult; s: FormState; onPull: () => void }) {
   if (!r.valid) {
     return (
       <section class="card result bad">
@@ -497,6 +505,9 @@ function ResultCard({ r, s }: { r: ScoreResult; s: FormState }) {
       <div class="total">
         合共收 <b>{money ? fmt(r.totalAmount) : `${r.totalAmount} 番`}</b>
       </div>
+      <button class="add-btn" onClick={onPull}>
+        記入拉賬 ›
+      </button>
 
       {r.waits.length > 0 && (
         <div class="waits">
@@ -530,7 +541,7 @@ function RulesNote() {
         <li>莊家 1 番、拉莊每連一莊 2 番，只在莊家食糊、出銃或被自摸時加計。</li>
         <li>門清：沒有上／碰（暗槓、大明槓仍算門清）。</li>
         <li>嚦咕兩食：基本形與嚦咕形番數相加，花、門清、叮、時態等只計一次。</li>
-        <li>拉／踢跨局結算見「拉賬」；暗槓、七搶一等中途獎勵不在計番結果內。</li>
+        <li>拉／踢跨局結算見頂欄「拉賬」；暗槓、七搶一等中途獎勵不在計番結果內。</li>
       </ul>
     </details>
   );

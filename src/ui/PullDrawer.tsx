@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { pull, pullAll, pullAmount, runningTotals, settleAmount, type Pull, type Puller, type Settle } from '../engine/pull';
 import { WIND_NAMES } from '../engine/tiles';
 import type { ScoreResult } from '../engine/types';
+import { Drawer } from './Drawer';
 
 const PULL_KEY = 'mahjong-scorer:pulls';
 const OLD_PULL_KEY = 'mahjong-scorer:pull';
@@ -32,13 +33,9 @@ const parseScore = (s: string) => {
   return s.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
-/** 拉賬卡：每位被拉玩家各有一筆拉賬，可單獨拉，或自摸一次拉三家；結算後該家重新開始 */
-export function PullCard({ result }: { result?: ScoreResult }) {
+/** 拉賬資料：存在 localStorage，由 App 持有，好讓頂欄顯示進行中的拉賬數目 */
+export function usePullers() {
   const [ps, setPs] = useState<Puller[]>(loadPullers);
-  const [name, setName] = useState('');
-  const [score, setScore] = useState('');
-  const [settled, setSettled] = useState<string>();
-
   useEffect(() => {
     try {
       localStorage.setItem(PULL_KEY, JSON.stringify(ps));
@@ -47,6 +44,22 @@ export function PullCard({ result }: { result?: ScoreResult }) {
       // 忽略
     }
   }, [ps]);
+  return [ps, setPs] as const;
+}
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  ps: Puller[];
+  setPs: (ps: Puller[]) => void;
+  result?: ScoreResult;
+}
+
+/** 拉賬抽屜：每位被拉玩家各有一筆拉賬，可單獨拉，或自摸一次拉三家；結算後該家重新開始 */
+export function PullDrawer({ open, onClose, ps, setPs, result }: Props) {
+  const [name, setName] = useState('');
+  const [score, setScore] = useState('');
+  const [settled, setSettled] = useState<string>();
 
   const nextId = () => Math.max(0, ...ps.map((x) => x.id)) + 1;
   const update = (id: number, f: (x: Puller) => Puller) => setPs(ps.map((x) => (x.id === id ? f(x) : x)));
@@ -66,9 +79,22 @@ export function PullCard({ result }: { result?: ScoreResult }) {
   };
 
   return (
-    <section class="card pull">
-      <h2>拉賬</h2>
-      {ps.length === 0 && <div class="pull-status muted">未有拉賬，先加入被拉玩家</div>}
+    <Drawer open={open} onClose={onClose} title="拉賬">
+      {settled && (
+        <div class="pull-settled" role="status">
+          <span>{settled}</span>
+          <button class="pull-del" onClick={() => setSettled(undefined)} aria-label="關閉提示">
+            ×
+          </button>
+        </div>
+      )}
+
+      {ps.length === 0 && (
+        <div class="pull-empty">
+          <b>未有拉賬</b>
+          <p>食糊的分數不即時找數，而是「拉」落下一局。先加入被拉玩家，再記低本局分數。</p>
+        </div>
+      )}
 
       {ps.map((x) => (
         <Ledger
@@ -84,9 +110,20 @@ export function PullCard({ result }: { result?: ScoreResult }) {
           onSettled={setSettled}
         />
       ))}
-      {settled && <p class="note">{settled}</p>}
 
-      <div class="field">
+      {ps.length > 1 && (
+        <section class="pull-box">
+          <div class="field-label">自摸拉全部 <span class="muted small">· 每家同一分數</span></div>
+          <div class="pull-input">
+            <input type="number" inputMode="decimal" min={0} value={score} placeholder="本局分數" onInput={(e) => setScore((e.target as HTMLInputElement).value)} />
+            <button class="btn primary" disabled={all === undefined} onClick={doPullAll}>
+              拉 {ps.length} 家
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section class="pull-box pull-add">
         <div class="field-label">加入被拉玩家</div>
         <div class="pull-input">
           <input
@@ -98,22 +135,10 @@ export function PullCard({ result }: { result?: ScoreResult }) {
             onKeyDown={(e) => e.key === 'Enter' && addPuller()}
           />
           <button class="btn ghost" disabled={!name.trim()} onClick={addPuller}>
-            加入
+            ＋ 加入
           </button>
         </div>
-      </div>
-
-      {ps.length > 1 && (
-        <div class="field">
-          <div class="field-label">自摸拉三家（每家同一分數）</div>
-          <div class="pull-input">
-            <input type="number" inputMode="decimal" min={0} value={score} placeholder="0" onInput={(e) => setScore((e.target as HTMLInputElement).value)} />
-            <button class="btn primary" disabled={all === undefined} onClick={doPullAll}>
-              拉全部
-            </button>
-          </div>
-        </div>
-      )}
+      </section>
 
       <details class="pull-rules">
         <summary>拉賬玩法</summary>
@@ -142,7 +167,7 @@ export function PullCard({ result }: { result?: ScoreResult }) {
           <li>暗槓、七搶一、兩台花等中途獎勵即時收取，不受拉賬影響。</li>
         </ul>
       </details>
-    </section>
+    </Drawer>
   );
 }
 
@@ -185,21 +210,21 @@ function Ledger({
   const kou = p?.scores.length ?? 0;
 
   return (
-    <div class="pull-ledger">
+    <section class={p ? 'pull-ledger active' : 'pull-ledger'}>
       <div class="pull-head">
         <input class="pull-name" type="text" value={puller.name} placeholder="被拉玩家" maxLength={12} aria-label="被拉玩家名字" onChange={(e) => onRename((e.target as HTMLInputElement).value.trim())} />
+        {p ? (
+          <div class="pull-status">
+            <span class="pull-amount">{amount}</span>
+            <span class="muted small">分</span>
+            <span class="pull-kou">{kou} 口</span>
+          </div>
+        ) : (
+          <span class="muted small">未記賬</span>
+        )}
         <button class="pull-del" onClick={onRemove} aria-label={`移除${label}`}>
           ×
         </button>
-      </div>
-      <div class="pull-status">
-        {p ? (
-          <>
-            <span class="big-num">{amount}</span> 分<span class="pull-kou">拉 {kou} 口</span>
-          </>
-        ) : (
-          <span class="muted">未有拉賬</span>
-        )}
       </div>
       {p && (
         <ol class="pull-log">
@@ -266,6 +291,6 @@ function Ledger({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
