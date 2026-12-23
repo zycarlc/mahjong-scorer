@@ -1337,7 +1337,7 @@ main {
     left: 50%;
     bottom: 0;
     width: min(100%, 560px);
-    max-height: 88dvh;
+    max-height: 96dvh;
     display: flex;
     flex-direction: column;
     background: var(--bg);
@@ -1392,6 +1392,8 @@ main {
 .sheet-body {
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* 捲動位置由 InputDrawer 自行調整，不要瀏覽器再補一次 */
+    overflow-anchor: none;
     padding: 0 16px calc(16px + env(safe-area-inset-bottom));
 }
 
@@ -1422,7 +1424,12 @@ main {
     font-weight: 600;
 }
 
+.sheet-tiles {
+    flex-basis: 100%;
+}
+
 .sheet-win {
+    min-height: 30px;
     display: inline-flex;
     align-items: center;
     gap: 4px;

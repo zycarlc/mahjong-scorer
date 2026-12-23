@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { meldTiles } from '../engine/shapes';
 import { ALL_TILES, FLOWERS, tileName } from '../engine/tiles';
 import type { MeldKind } from '../engine/types';
@@ -28,7 +28,7 @@ const EXPOSED: { mode: Mode; label: string }[] = [
 ];
 
 const HINT: Record<Mode, string> = {
-  concealed: '點牌加入暗手（不包括食糊牌）；點上面的牌可移除',
+  concealed: '點牌加入暗手（食糊牌除外），點上面可移除',
   win: '點選食糊的那一張牌',
   concealedKong: '暗槓：點選該款牌，一次加四張',
   chow: '上：點選順子最細的一張，例如點三萬即三四五萬',
@@ -57,6 +57,8 @@ interface Props {
 export function InputDrawer({ open, onClose, s, mode, setMode, flowersOnly, onPick, onScan, onRemoveConcealed, onRemoveMeld, onClearWin }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const handRef = useRef<HTMLDivElement>(null);
+  const handHeight = useRef<number | undefined>(undefined);
   const drag = useRef<{ y: number; dy: number } | undefined>(undefined);
 
   useEffect(() => {
@@ -69,6 +71,15 @@ export function InputDrawer({ open, onClose, s, mode, setMode, flowersOnly, onPi
       document.body.style.overflow = '';
     };
   }, [open]);
+
+  // 手牌區變高時，抽屜向上長高；到頂後改為捲動同樣的距離，令下面的牌鍵留在原位
+  useLayoutEffect(() => {
+    const hand = handRef.current;
+    if (!hand) return;
+    const height = hand.offsetHeight;
+    if (handHeight.current !== undefined) hand.parentElement!.scrollTop += height - handHeight.current;
+    handHeight.current = height;
+  });
 
   // 拖動頂部把手向下掃關閉
   const onTouchStart = (ev: TouchEvent) => {
@@ -111,7 +122,7 @@ export function InputDrawer({ open, onClose, s, mode, setMode, flowersOnly, onPi
         <div class="sheet-body">
           {!flowersOnly && (
             <>
-              <div class="sheet-hand">
+              <div class="sheet-hand" ref={handRef}>
                 <div class="sheet-line">
                   <span class="sheet-tag">明牌</span>
                   {s.melds.length === 0 ? (
@@ -133,14 +144,6 @@ export function InputDrawer({ open, onClose, s, mode, setMode, flowersOnly, onPi
                   <span class="sheet-tag">
                     暗牌 <span class={s.concealed.length === target ? 'ok' : 'muted'}>{s.concealed.length}/{target}</span>
                   </span>
-                  {s.concealed.length === 0 && <span class="empty">未加</span>}
-                  <span class="tiles wrap">
-                    {s.concealed.map((t, i) => (
-                      <button class="tile-btn" key={`${t}${i}`} onClick={() => onRemoveConcealed(i)} aria-label={`移除${tileName(t)}`}>
-                        <Tile t={t} size="sm" />
-                      </button>
-                    ))}
-                  </span>
                   <span class="sheet-win">
                     食糊
                     {s.winningTile ? (
@@ -150,6 +153,14 @@ export function InputDrawer({ open, onClose, s, mode, setMode, flowersOnly, onPi
                     ) : (
                       <span class="empty">未選</span>
                     )}
+                  </span>
+                  <span class="tiles wrap sheet-tiles">
+                    {s.concealed.length === 0 && <span class="empty">未加</span>}
+                    {s.concealed.map((t, i) => (
+                      <button class="tile-btn" key={`${t}${i}`} onClick={() => onRemoveConcealed(i)} aria-label={`移除${tileName(t)}`}>
+                        <Tile t={t} size="sm" />
+                      </button>
+                    ))}
                   </span>
                 </div>
               </div>
